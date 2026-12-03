@@ -1,0 +1,64 @@
+# AmbientLightEngine daemon configuration (example). All addresses are placeholders from the documentation
+# range 192.0.2.0/24 (RFC 5737) and example.invalid names: replace them with your own.
+# Relative paths are relative to this file.
+
+fps: 20                       # engine clock; 20 is what the reference runs and is calibrated for
+state_file: state/state.json  # running effects + pre-take device snapshots, for resume after restart
+
+control:
+  host: 127.0.0.1             # HTTP control plane; bind wider only with a token
+  port: 8130
+  # token_file: secrets/control-token   # or env AMBIENTLIGHTENGINE_TOKEN; clients send "Authorization: Bearer <token>"
+
+alp:                          # ALP v1 receiver (docs/spec/alp-v1.md)
+  host: 0.0.0.0
+  port: 8131
+  senders: [tv.example.invalid]   # allowlist: hostnames or addresses, re-resolved every 60 s;
+                                  # empty = any private / loopback / link-local address
+  profile: baseline           # baseline | cinema | vivid | night | gaming
+
+govee:
+  status_port: 4002           # Govee lamps answer devStatus/scan to this port; must be free on this host
+  command_gap: 0.15           # s between LAN commands to one lamp
+
+session:
+  grace: 4.0                  # s after a start before "lamp reports off" ends the effect
+  warmup: 1.0                 # s between taking the lamp (on, RGB, 100 %) and realtime on
+  status_poll: 5.0            # s between devStatus polls while streaming
+  resume_wait: 10.0           # s to wait for a status reply when resuming after a restart
+  resume_without_status: false    # resume lamps that cannot report their state (no reply / no capability)
+
+effects:
+  stripes:                    # extra static patterns, bottom -> top (built in: ambient, fire, pride)
+    warm-cold: [[255, 120, 40], [255, 200, 150], [180, 200, 255]]
+
+devices:
+  - id: left
+    name: Floor lamp left of the TV
+    driver: govee
+    host: 192.0.2.10
+    model: H6076              # H6076 (7 segments, tested) | H607C (13 segments, documented, untested)
+    placement:
+      side: l                 # l | r seen from the viewer; omit for "middle" (mean of both edges)
+      reverse: false          # true = mounted upside down
+    calibration:              # per lamp; example values accepted on real H6076 lamps
+      curve: 1.4              # codes | srgb | exponent (0, 4]
+      floor: 0.04             # 0..0.5, share of white the lamp never goes below
+      tau: 0.10               # s, 0.1..2 (0.1 is the hard minimum)
+      gain: [1.0, 1.0, 1.0]   # white balance, each 0..1
+
+  - id: right
+    name: Floor lamp right of the TV
+    driver: govee
+    host: 192.0.2.11
+    model: H6076
+    placement: {side: r}
+    calibration: {curve: 1.4, floor: 0.04, tau: 0.10}
+
+  - id: shelf
+    name: LED strip on the shelf
+    driver: wled
+    host: 192.0.2.20
+    protocol: ddp             # ddp (4048) | drgb | dnrgb (21324, with timeout byte)
+    leds: 60                  # LEDs the engine samples, bottom -> top
+    timeout: 2                # s, drgb/dnrgb only: WLED returns to normal mode after this silence

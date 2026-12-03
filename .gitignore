@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+build/
+.gradle/
+local.properties
+*.iml
+.idea/
+.DS_Store
